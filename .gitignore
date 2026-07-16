@@ -1,0 +1,27 @@
+# Xcode
+DerivedData/
+*.xcuserstate
+*.xcscmblueprint
+xcuserdata/
+
+# macOS
+.DS_Store
+
+# Swift Package Manager
+.build/
+
+# Local environment
+.env
+.env.local
+.env.*.local
+
+# Local release credentials and private staging
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+.release-private/
