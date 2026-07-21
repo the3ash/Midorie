@@ -1,32 +1,40 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
 
 import {
   inspectAppcast,
   validateReleaseAppcast,
-  validateReleaseDirectory,
   validateReleaseMetadata,
 } from "../release-feed.mjs";
-import { appcast, createReleaseFixture, releaseMetadata, repository, tag } from "../test-support/helpers.mjs";
+import { appcast, releaseMetadata, repository, tag } from "../test-support/helpers.mjs";
 
-test("accepts the exact immutable Release asset set and appcast relationship", async (context) => {
-  const root = await mkdtemp(join(tmpdir(), "midorie-release-feed-"));
-  context.after(() => rm(root, { force: true, recursive: true }));
-  const directory = await createReleaseFixture(root);
-  const result = await validateReleaseDirectory({ directory, repository, tag });
-  assert.equal(result.appcastInfo.shortVersion, "1.2.3");
-  assert.equal(result.appcastInfo.buildNumber, "123");
+test("accepts the exact immutable Release asset set and appcast relationship", () => {
+  const release = releaseMetadata({
+    sizeByName: { "Midorie-1.2.3.dmg": 20, "appcast.xml": 100 },
+  });
+  assert.equal(validateReleaseMetadata({ release, latestRelease: release, repository, tag }).length, 2);
+  const result = validateReleaseAppcast(appcast({ dmgSize: 20 }), {
+    repository,
+    tag,
+    dmgSize: 20,
+  });
+  assert.equal(result.shortVersion, "1.2.3");
+  assert.equal(result.buildNumber, "123");
 });
 
-test("rejects unexpected files before anything can be deployed", async (context) => {
-  const root = await mkdtemp(join(tmpdir(), "midorie-release-feed-"));
-  context.after(() => rm(root, { force: true, recursive: true }));
-  const directory = await createReleaseFixture(root);
-  await writeFile(join(directory, "private.txt"), "must not deploy\n");
-  await assert.rejects(validateReleaseDirectory({ directory, repository, tag }), /exactly the two expected assets/);
+test("rejects every extra Release asset", () => {
+  const release = releaseMetadata();
+  release.assets.push({
+    name: "private.txt",
+    size: 1,
+    state: "uploaded",
+    url: `https://api.github.com/repos/${repository}/releases/assets/3`,
+    browser_download_url: `https://github.com/${repository}/releases/download/${tag}/private.txt`,
+  });
+  assert.throws(
+    () => validateReleaseMetadata({ release, latestRelease: release, repository, tag }),
+    /exactly the two expected assets/,
+  );
 });
 
 test("requires one item, embedded bilingual Markdown, and no releaseNotesLink", () => {
@@ -77,12 +85,4 @@ test("requires the selected tag to be the latest stable Release", () => {
     () => validateReleaseMetadata({ release: { ...release, assets: release.assets.slice(1) }, latestRelease: release, repository, tag }),
     /exactly the two expected assets/,
   );
-});
-
-test("appcast bytes remain readable after validation", async (context) => {
-  const root = await mkdtemp(join(tmpdir(), "midorie-release-feed-"));
-  context.after(() => rm(root, { force: true, recursive: true }));
-  const directory = await createReleaseFixture(root);
-  const expected = await readFile(join(directory, "appcast.xml"), "utf8");
-  assert.equal((await validateReleaseDirectory({ directory, repository, tag })).appcast, expected);
 });

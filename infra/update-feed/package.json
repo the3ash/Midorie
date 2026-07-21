@@ -7,9 +7,8 @@
   },
   "scripts": {
     "build": "node prepare-assets.mjs",
-    "validate": "node validate-deployment.mjs",
-    "check": "npm run validate && WRANGLER_LOG_PATH=.wrangler/wrangler-check.log wrangler deploy --dry-run --outdir .wrangler/dry-run",
-    "deploy": "npm run validate && WRANGLER_LOG_PATH=.wrangler/wrangler-deploy.log wrangler deploy",
+    "check": "WRANGLER_LOG_PATH=.wrangler/wrangler-check.log wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "deploy": "WRANGLER_LOG_PATH=.wrangler/wrangler-deploy.log wrangler deploy",
     "verify:production": "node verify-production.mjs",
     "test": "node --test"
   },

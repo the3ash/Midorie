@@ -21,11 +21,36 @@ test("rejects a zero-item production feed", async () => {
   );
 });
 
+test("rejects a candidate that does not match the requested tag", async () => {
+  await assert.rejects(
+    guardProduction({
+      candidateAppcast: appcast({ dmgSize: 20 }),
+      tag: "v1.2.4",
+      feedUrl: "https://updates.example/appcast.xml",
+      fetchImpl: async () => assert.fail("production must not be read"),
+    }),
+    /does not match --tag/,
+  );
+});
+
 test("allows exact immutable reruns and strict version/build upgrades", async () => {
   const candidate = appcast({ dmgSize: 20 });
   assert.equal(await guardProduction({ candidateAppcast: candidate, feedUrl: "https://updates.example/appcast.xml", fetchImpl: async () => response(candidate) }), "same-release");
   const older = appcast({ version: "1.2.2", build: "122", dmgSize: 20 });
   assert.equal(await guardProduction({ candidateAppcast: candidate, feedUrl: "https://updates.example/appcast.xml", fetchImpl: async () => response(older) }), "upgrade");
+});
+
+test("rejects different bytes for the same Release version and build", async () => {
+  const candidate = appcast({ dmgSize: 20 });
+  const changed = candidate.replace("- English", "- Changed");
+  await assert.rejects(
+    guardProduction({
+      candidateAppcast: candidate,
+      feedUrl: "https://updates.example/appcast.xml",
+      fetchImpl: async () => response(changed),
+    }),
+    /must be byte-identical/,
+  );
 });
 
 test("rejects version and build downgrades independently", async () => {

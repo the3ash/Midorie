@@ -1,5 +1,3 @@
-import { lstat, readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
 import { SaxesParser } from "saxes";
 
 const tagPattern = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -192,14 +190,6 @@ export function validateReleaseAppcast(appcast, { repository, tag, dmgSize } = {
   return result;
 }
 
-async function requireRegularFile(path, label) {
-  const stats = await lstat(path).catch(() => fail(`${label} does not exist`));
-  if (!stats.isFile() || stats.isSymbolicLink() || stats.size === 0) {
-    fail(`${label} must be a non-empty regular file`);
-  }
-  return stats;
-}
-
 function expectedReleaseAssetNames(tag) {
   const version = tag.slice(1);
   return [`Midorie-${version}.dmg`, "appcast.xml"];
@@ -229,30 +219,6 @@ export function validateReleaseMetadata({ release, latestRelease, repository, ta
     }
   }
   return assets;
-}
-
-export async function validateReleaseDirectory({ directory, repository, tag }) {
-  validateRepository(repository);
-  validateTag(tag);
-  const version = tag.slice(1);
-  const names = expectedReleaseAssetNames(tag);
-  const actualNames = (await readdir(directory).catch(() => fail("release directory does not exist"))).sort();
-  if (actualNames.length !== names.length ||
-      actualNames.some((name, index) => name !== [...names].sort()[index])) {
-    fail("release directory must contain exactly the two expected assets");
-  }
-  const paths = Object.fromEntries(names.map((name) => [name, join(directory, name)]));
-  const dmgName = `Midorie-${version}.dmg`;
-  const stats = Object.fromEntries(await Promise.all(
-    names.map(async (name) => [name, await requireRegularFile(paths[name], name)]),
-  ));
-  const appcast = await readFile(paths["appcast.xml"], "utf8");
-  const appcastInfo = validateReleaseAppcast(appcast, {
-    repository,
-    tag,
-    dmgSize: stats[dmgName].size,
-  });
-  return { appcast, appcastInfo };
 }
 
 export function compareVersions(left, right) {
