@@ -42,3 +42,18 @@ test("validates the immutable Release and production state around deployment", (
   assert.match(workflow, /group: midorie-production-update-feed/);
   assert.match(workflow, /cancel-in-progress: false/);
 });
+
+test("exposes Cloudflare credentials only to the deployment step", () => {
+  const stepsStart = workflow.indexOf("\n    steps:");
+  const deployStart = workflow.indexOf("      - name: Deploy the verified feed atomically");
+  const verifyStart = workflow.indexOf("      - name: Verify the production feed");
+  assert.ok(stepsStart > 0 && deployStart > stepsStart && verifyStart > deployStart);
+
+  const jobConfiguration = workflow.slice(0, stepsStart);
+  const deployStep = workflow.slice(deployStart, verifyStart);
+  assert.doesNotMatch(jobConfiguration, /CLOUDFLARE_(?:API_TOKEN|ACCOUNT_ID)/);
+  assert.match(deployStep, /CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}/);
+  assert.match(deployStep, /CLOUDFLARE_ACCOUNT_ID: \$\{\{ vars\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+  assert.equal(workflow.match(/secrets\.CLOUDFLARE_API_TOKEN/g)?.length, 1);
+  assert.equal(workflow.match(/vars\.CLOUDFLARE_ACCOUNT_ID/g)?.length, 1);
+});
