@@ -19,7 +19,9 @@ test("publishes only the verified appcast and response policy", async (context) 
     await readFile(join(outputDirectory, "midorie", "appcast.xml"), "utf8"),
     await readFile(join(releaseDirectory, "appcast.xml"), "utf8"),
   );
-  assert.match(await readFile(join(outputDirectory, "_headers"), "utf8"), /max-age=0, must-revalidate/);
+  const headers = await readFile(join(outputDirectory, "_headers"), "utf8");
+  assert.match(headers, /Cache-Control: public, max-age=0, must-revalidate/);
+  assert.match(headers, /Access-Control-Allow-Origin: \*/);
 });
 
 test("rejects an existing output without modifying it", async (context) => {

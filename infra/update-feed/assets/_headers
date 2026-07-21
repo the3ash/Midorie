@@ -4,3 +4,4 @@
 /midorie/appcast.xml
   Content-Type: application/rss+xml; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
+  Access-Control-Allow-Origin: *
