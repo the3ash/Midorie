@@ -1,0 +1,122 @@
+name: Deploy Update Feed
+
+run-name: Deploy update feed for ${{ github.event.client_payload.tag || inputs.tag }}
+
+on:
+  repository_dispatch:
+    types:
+      - midorie_release_published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Release tag to redeploy (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: midorie-production-update-feed
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Validate Release and deploy production feed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    defaults:
+      run:
+        shell: bash
+        working-directory: infra/update-feed
+    env:
+      SPARKLE_FEED_URL: https://updates.the3ash.com/midorie/appcast.xml
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Check out the deployment implementation
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Resolve and validate the Release tag
+        id: release
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY_DISPATCH_TAG: ${{ github.event.client_payload.tag }}
+          WORKFLOW_DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "repository_dispatch" ]]; then
+            tag="$REPOSITORY_DISPATCH_TAG"
+          else
+            tag="$WORKFLOW_DISPATCH_TAG"
+          fi
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          [[ -n "$CLOUDFLARE_API_TOKEN" ]]
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Set up locked Node.js runtime
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: infra/update-feed/package-lock.json
+
+      - name: Install locked deployment dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Run deployment regression tests
+        run: npm test
+
+      - name: Download and validate the latest stable Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.release.outputs.tag }}
+          RELEASE_DIRECTORY: ${{ runner.temp }}/midorie-release-assets
+        run: |
+          set -euo pipefail
+          node fetch-release.mjs \
+            --repository "$GITHUB_REPOSITORY" \
+            --tag "$TAG_NAME" \
+            --output-dir "$RELEASE_DIRECTORY"
+
+      - name: Build and dry-run the exact feed deployment
+        env:
+          TAG_NAME: ${{ steps.release.outputs.tag }}
+          RELEASE_DIRECTORY: ${{ runner.temp }}/midorie-release-assets
+        run: |
+          set -euo pipefail
+          npm run build -- \
+            --release-dir "$RELEASE_DIRECTORY" \
+            --repository "$GITHUB_REPOSITORY" \
+            --tag "$TAG_NAME"
+          npm run check
+
+      - name: Guard monotonic production state
+        env:
+          TAG_NAME: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          node verify-production.mjs \
+            --mode guard \
+            --tag "$TAG_NAME" \
+            --candidate dist/midorie/appcast.xml \
+            --feed-url "$SPARKLE_FEED_URL"
+
+      - name: Deploy the verified feed atomically
+        run: npm run deploy
+
+      - name: Verify the production feed
+        env:
+          TAG_NAME: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          npm run verify:production -- \
+            --mode verify \
+            --tag "$TAG_NAME" \
+            --candidate dist/midorie/appcast.xml \
+            --feed-url "$SPARKLE_FEED_URL"
