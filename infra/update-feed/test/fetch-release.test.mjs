@@ -33,7 +33,7 @@ function githubFetch({ release, contents, latest = release }) {
   };
 }
 
-test("downloads and validates exactly four assets into a new directory", async (context) => {
+test("downloads and validates exactly three assets into a new directory", async (context) => {
   const { root, contents, release } = await fixture(context);
   const outputDirectory = join(root, "downloaded");
   await fetchRelease({
@@ -67,7 +67,7 @@ test("removes staging output when an asset download is incomplete", async (conte
   const { root, contents, release } = await fixture(context);
   const outputDirectory = join(root, "downloaded");
   const brokenContents = new Map(contents);
-  brokenContents.set("Midorie-1.2.3.zip", Buffer.from("short"));
+  brokenContents.set("Midorie-1.2.3.dmg", Buffer.from("short"));
   await assert.rejects(
     fetchRelease({
       repository,

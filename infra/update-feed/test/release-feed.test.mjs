@@ -25,7 +25,7 @@ test("rejects a checksum that does not bind the downloaded assets", async (conte
   const root = await mkdtemp(join(tmpdir(), "midorie-release-feed-"));
   context.after(() => rm(root, { force: true, recursive: true }));
   const directory = await createReleaseFixture(root);
-  await writeFile(join(directory, "Midorie-1.2.3.zip"), "changed\n");
+  await writeFile(join(directory, "Midorie-1.2.3.dmg"), "changed\n");
   await assert.rejects(validateReleaseDirectory({ directory, repository, tag }), /SHA-256 mismatch/);
 });
 
@@ -34,18 +34,18 @@ test("rejects unexpected files before anything can be deployed", async (context)
   context.after(() => rm(root, { force: true, recursive: true }));
   const directory = await createReleaseFixture(root);
   await writeFile(join(directory, "private.txt"), "must not deploy\n");
-  await assert.rejects(validateReleaseDirectory({ directory, repository, tag }), /exactly the four expected assets/);
+  await assert.rejects(validateReleaseDirectory({ directory, repository, tag }), /exactly the three expected assets/);
 });
 
 test("requires one item, embedded bilingual Markdown, and no releaseNotesLink", () => {
-  const valid = appcast({ zipSize: 20 });
+  const valid = appcast({ dmgSize: 20 });
   assert.equal(validateReleaseAppcast(valid).itemCount, 1);
-  assert.throws(() => validateReleaseAppcast(appcast({ zipSize: 20, itemCount: 2 })), /exactly one item/);
-  assert.throws(() => validateReleaseAppcast(appcast({ zipSize: 20, releaseNotesLink: true })), /embed release notes/);
+  assert.throws(() => validateReleaseAppcast(appcast({ dmgSize: 20, itemCount: 2 })), /exactly one item/);
+  assert.throws(() => validateReleaseAppcast(appcast({ dmgSize: 20, releaseNotesLink: true })), /embed release notes/);
 });
 
 test("requires the exact Sparkle and XML namespaces and unique version fields", () => {
-  const valid = appcast({ zipSize: 20 });
+  const valid = appcast({ dmgSize: 20 });
   assert.throws(
     () => validateReleaseAppcast(valid.replace("sparkle:edSignature", "edSignature")),
     /namespaced EdDSA signature/,
@@ -61,11 +61,11 @@ test("requires the exact Sparkle and XML namespaces and unique version fields", 
 });
 
 test("binds the canonical download URL version to the appcast version", () => {
-  const mismatchedURL = appcast({ zipSize: 20 }).replace(
-    "/download/v1.2.3/Midorie-1.2.3.zip",
-    "/download/v1.2.4/Midorie-1.2.4.zip",
+  const mismatchedURL = appcast({ dmgSize: 20 }).replace(
+    "/download/v1.2.3/Midorie-1.2.3.dmg",
+    "/download/v1.2.4/Midorie-1.2.4.dmg",
   );
-  assert.throws(() => validateReleaseAppcast(mismatchedURL), /ZIP URL is not canonical/);
+  assert.throws(() => validateReleaseAppcast(mismatchedURL), /DMG URL is not canonical/);
 });
 
 test("rejects malformed XML, DOCTYPE, and a missing channel", () => {
@@ -76,14 +76,14 @@ test("rejects malformed XML, DOCTYPE, and a missing channel", () => {
 
 test("requires the selected tag to be the latest stable Release", () => {
   const release = releaseMetadata();
-  assert.equal(validateReleaseMetadata({ release, latestRelease: release, repository, tag }).length, 4);
+  assert.equal(validateReleaseMetadata({ release, latestRelease: release, repository, tag }).length, 3);
   assert.throws(
     () => validateReleaseMetadata({ release, latestRelease: { ...release, tag_name: "v1.2.4" }, repository, tag }),
     /latest stable GitHub Release/,
   );
   assert.throws(
     () => validateReleaseMetadata({ release: { ...release, assets: release.assets.slice(1) }, latestRelease: release, repository, tag }),
-    /exactly the four expected assets/,
+    /exactly the three expected assets/,
   );
 });
 
