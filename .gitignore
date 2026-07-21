@@ -25,3 +25,8 @@ xcuserdata/
 *.mobileprovision
 *.provisionprofile
 .release-private/
+
+# Cloudflare update feed build output and local tooling
+/infra/update-feed/dist/
+/infra/update-feed/node_modules/
+/infra/update-feed/.wrangler/
