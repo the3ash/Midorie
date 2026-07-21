@@ -132,7 +132,7 @@ export function inspectAppcast(appcast) {
   };
 }
 
-export function validateReleaseAppcast(appcast, { repository, tag, zipSize } = {}) {
+export function validateReleaseAppcast(appcast, { repository, tag, dmgSize } = {}) {
   const result = inspectAppcast(appcast);
   if (result.itemCount !== 1) fail("release appcast must contain exactly one item");
   if (result.enclosureCount !== 1 || !result.enclosure) {
@@ -155,10 +155,10 @@ export function validateReleaseAppcast(appcast, { repository, tag, zipSize } = {
     fail("release appcast enclosure has an unexpected content type");
   }
   const genericURL = result.enclosure.url.match(
-    /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/v(\d+\.\d+\.\d+)\/Midorie-(\d+\.\d+\.\d+)\.zip$/,
+    /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/v(\d+\.\d+\.\d+)\/Midorie-(\d+\.\d+\.\d+)\.dmg$/,
   );
   if (!genericURL || genericURL[1] !== result.shortVersion || genericURL[2] !== result.shortVersion) {
-    fail("release appcast ZIP URL is not canonical");
+    fail("release appcast DMG URL is not canonical");
   }
   if (result.releaseNotesLinkCount !== 0) fail("release appcast must embed release notes");
 
@@ -184,11 +184,11 @@ export function validateReleaseAppcast(appcast, { repository, tag, zipSize } = {
   if (repository !== undefined) {
     validateRepository(repository);
     const effectiveTag = tag ?? `v${result.shortVersion}`;
-    const expectedURL = `https://github.com/${repository}/releases/download/${effectiveTag}/Midorie-${result.shortVersion}.zip`;
-    if (result.enclosure.url !== expectedURL) fail("appcast ZIP URL is not canonical");
+    const expectedURL = `https://github.com/${repository}/releases/download/${effectiveTag}/Midorie-${result.shortVersion}.dmg`;
+    if (result.enclosure.url !== expectedURL) fail("appcast DMG URL is not canonical");
   }
-  if (zipSize !== undefined && result.enclosure.length !== String(zipSize)) {
-    fail("appcast ZIP length does not match the Release asset");
+  if (dmgSize !== undefined && result.enclosure.length !== String(dmgSize)) {
+    fail("appcast DMG length does not match the Release asset");
   }
   return result;
 }
@@ -214,7 +214,6 @@ export function validateReleaseMetadata({ release, latestRelease, repository, ta
   const version = tag.slice(1);
   const expectedNames = [
     `Midorie-${version}.dmg`,
-    `Midorie-${version}.zip`,
     `Midorie-${version}.sha256`,
     "appcast.xml",
   ].sort();
@@ -225,7 +224,7 @@ export function validateReleaseMetadata({ release, latestRelease, repository, ta
       actualNames.some((name, index) => name !== expectedNames[index]) ||
       new Set(actualNames).size !== expectedNames.length ||
       assets.some((asset) => asset.state !== "uploaded" || !Number.isSafeInteger(asset.size) || asset.size < 1)) {
-    fail("GitHub Release must be stable and contain exactly the four expected assets");
+    fail("GitHub Release must be stable and contain exactly the three expected assets");
   }
   for (const asset of assets) {
     const expectedURL = `https://github.com/${repository}/releases/download/${tag}/${asset.name}`;
@@ -243,14 +242,13 @@ export async function validateReleaseDirectory({ directory, repository, tag }) {
   const version = tag.slice(1);
   const names = [
     `Midorie-${version}.dmg`,
-    `Midorie-${version}.zip`,
     `Midorie-${version}.sha256`,
     "appcast.xml",
   ];
   const actualNames = (await readdir(directory).catch(() => fail("release directory does not exist"))).sort();
   if (actualNames.length !== names.length ||
       actualNames.some((name, index) => name !== [...names].sort()[index])) {
-    fail("release directory must contain exactly the four expected assets");
+    fail("release directory must contain exactly the three expected assets");
   }
   const paths = Object.fromEntries(names.map((name) => [name, join(directory, name)]));
   const stats = await Promise.all(names.map((name) => requireRegularFile(paths[name], name)));
@@ -258,23 +256,23 @@ export async function validateReleaseDirectory({ directory, repository, tag }) {
   const files = Object.fromEntries(names.map((name, index) => [name, contents[index]]));
   const checksumName = `Midorie-${version}.sha256`;
   const checksumLines = files[checksumName].toString("utf8").trimEnd().split("\n");
-  const expectedChecksumNames = [`Midorie-${version}.dmg`, `Midorie-${version}.zip`];
-  if (checksumLines.length !== 2) fail("checksum asset must contain exactly two records");
+  const expectedChecksumNames = [`Midorie-${version}.dmg`];
+  if (checksumLines.length !== 1) fail("checksum asset must contain exactly one record");
   const recorded = new Map();
   for (const line of checksumLines) {
-    const match = line.match(/^([0-9a-f]{64})  (Midorie-[^/]+\.(?:dmg|zip))$/);
+    const match = line.match(/^([0-9a-f]{64})  (Midorie-[^/]+\.dmg)$/);
     if (!match || recorded.has(match[2])) fail("checksum asset contains an invalid record");
     recorded.set(match[2], match[1]);
   }
   for (const name of expectedChecksumNames) {
     if (recorded.get(name) !== sha256(files[name])) fail(`SHA-256 mismatch for ${name}`);
   }
-  const zipName = `Midorie-${version}.zip`;
+  const dmgName = `Midorie-${version}.dmg`;
   const appcast = files["appcast.xml"].toString("utf8");
   const appcastInfo = validateReleaseAppcast(appcast, {
     repository,
     tag,
-    zipSize: stats[names.indexOf(zipName)].size,
+    dmgSize: stats[names.indexOf(dmgName)].size,
   });
   return { appcast, appcastInfo };
 }
