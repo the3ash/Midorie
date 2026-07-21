@@ -52,3 +52,19 @@ test("post-deploy verification requires exact bytes and headers", async () => {
     /Content-Type/,
   );
 });
+
+test("post-deploy verification tolerates stale edges until exact bytes propagate", async () => {
+  const candidate = appcast({ dmgSize: 20 });
+  let requestCount = 0;
+  await verifyProduction({
+    candidateAppcast: candidate,
+    feedUrl: "https://updates.example/appcast.xml",
+    attempts: 3,
+    fetchImpl: async () => {
+      requestCount += 1;
+      return response(requestCount < 3 ? `${candidate}\n` : candidate);
+    },
+    wait: async () => {},
+  });
+  assert.equal(requestCount, 3);
+});

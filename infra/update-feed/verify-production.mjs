@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 
 import { compareVersions, inspectAppcast, validateReleaseAppcast, validateTag } from "./release-feed.mjs";
 
+const PRODUCTION_VERIFY_ATTEMPTS = 40;
+const PRODUCTION_VERIFY_INTERVAL_MS = 5000;
+
 function fail(message) {
   throw new Error(`production feed verification failed: ${message}`);
 }
@@ -46,7 +49,7 @@ function validateHeaders(headers) {
   }
 }
 
-export async function verifyProduction({ candidateAppcast, feedUrl, attempts = 10, fetchImpl = fetch, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
+export async function verifyProduction({ candidateAppcast, feedUrl, attempts = PRODUCTION_VERIFY_ATTEMPTS, fetchImpl = fetch, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
   validateReleaseAppcast(candidateAppcast);
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -57,7 +60,7 @@ export async function verifyProduction({ candidateAppcast, feedUrl, attempts = 1
       return;
     } catch (error) {
       lastError = error;
-      if (attempt < attempts) await wait(3000);
+      if (attempt < attempts) await wait(PRODUCTION_VERIFY_INTERVAL_MS);
     }
   }
   throw lastError;
