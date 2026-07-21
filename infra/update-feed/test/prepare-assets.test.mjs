@@ -33,3 +33,15 @@ test("rejects an existing output without modifying it", async (context) => {
   await assert.rejects(prepareAssets({ releaseDirectory, repository, tag, outputDirectory }), /already exists/);
   assert.equal(await readFile(outputDirectory, "utf8"), "sentinel\n");
 });
+
+test("is the single semantic validation boundary for downloaded appcast", async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "midorie-feed-assets-"));
+  context.after(() => rm(root, { force: true, recursive: true }));
+  const releaseDirectory = await createReleaseFixture(root);
+  await writeFile(join(releaseDirectory, "appcast.xml"), "not XML");
+
+  await assert.rejects(
+    prepareAssets({ releaseDirectory, repository, tag, outputDirectory: join(root, "dist") }),
+    /well-formed XML/,
+  );
+});

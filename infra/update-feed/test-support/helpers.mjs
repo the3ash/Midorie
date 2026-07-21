@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -36,12 +35,9 @@ export async function createReleaseFixture(root, { version = "1.2.3", build = "1
   const directory = join(root, "release");
   await mkdir(directory, { recursive: true });
   const dmgName = `Midorie-${version}.dmg`;
-  const checksumName = `Midorie-${version}.sha256`;
   const dmg = Buffer.from("fixture-dmg-content\n");
-  const digest = (data) => createHash("sha256").update(data).digest("hex");
   await Promise.all([
     writeFile(join(directory, dmgName), dmg),
-    writeFile(join(directory, checksumName), `${digest(dmg)}  ${dmgName}\n`),
     writeFile(join(directory, "appcast.xml"), appcast({ version, build, dmgSize: dmg.length })),
   ]);
   return directory;
@@ -51,7 +47,6 @@ export function releaseMetadata({ version = "1.2.3", sizeByName = {} } = {}) {
   const currentTag = `v${version}`;
   const names = [
     `Midorie-${version}.dmg`,
-    `Midorie-${version}.sha256`,
     "appcast.xml",
   ];
   return {

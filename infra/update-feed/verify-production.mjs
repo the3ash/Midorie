@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { compareVersions, inspectAppcast, validateReleaseAppcast, validateTag } from "./release-feed.mjs";
+import { compareVersions, validateReleaseAppcast, validateTag } from "./release-feed.mjs";
 
 const PRODUCTION_VERIFY_ATTEMPTS = 40;
 const PRODUCTION_VERIFY_INTERVAL_MS = 5000;
@@ -24,8 +24,6 @@ async function requestFeed(feedUrl, fetchImpl) {
 export async function guardProduction({ candidateAppcast, feedUrl, fetchImpl = fetch }) {
   const candidate = validateReleaseAppcast(candidateAppcast);
   const { body } = await requestFeed(feedUrl, fetchImpl);
-  const productionDocument = inspectAppcast(body);
-  if (productionDocument.itemCount === 0) return "placeholder";
   const production = validateReleaseAppcast(body);
   const versionComparison = compareVersions(candidate.shortVersion, production.shortVersion);
   const buildComparison = BigInt(candidate.buildNumber) - BigInt(production.buildNumber);

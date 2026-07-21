@@ -33,7 +33,7 @@ function githubFetch({ release, contents, latest = release }) {
   };
 }
 
-test("downloads and validates exactly three assets into a new directory", async (context) => {
+test("downloads exactly two canonical assets into a new directory", async (context) => {
   const { root, contents, release } = await fixture(context);
   const outputDirectory = join(root, "downloaded");
   await fetchRelease({
@@ -79,4 +79,21 @@ test("removes staging output when an asset download is incomplete", async (conte
     /downloaded size differs/,
   );
   await assert.rejects(stat(outputDirectory), /ENOENT/);
+});
+
+test("leaves appcast semantics to the preparation boundary", async (context) => {
+  const { root, contents, release } = await fixture(context);
+  const outputDirectory = join(root, "downloaded");
+  const malformedContents = new Map(contents);
+  malformedContents.set("appcast.xml", Buffer.from("not XML"));
+  release.assets.find((asset) => asset.name === "appcast.xml").size = malformedContents.get("appcast.xml").length;
+
+  await fetchRelease({
+    repository,
+    tag,
+    outputDirectory,
+    token: "fixture-token",
+    fetchImpl: githubFetch({ release, contents: malformedContents }),
+  });
+  assert.equal(await readFile(join(outputDirectory, "appcast.xml"), "utf8"), "not XML");
 });

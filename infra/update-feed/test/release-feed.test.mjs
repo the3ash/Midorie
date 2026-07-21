@@ -21,20 +21,12 @@ test("accepts the exact immutable Release asset set and appcast relationship", a
   assert.equal(result.appcastInfo.buildNumber, "123");
 });
 
-test("rejects a checksum that does not bind the downloaded assets", async (context) => {
-  const root = await mkdtemp(join(tmpdir(), "midorie-release-feed-"));
-  context.after(() => rm(root, { force: true, recursive: true }));
-  const directory = await createReleaseFixture(root);
-  await writeFile(join(directory, "Midorie-1.2.3.dmg"), "changed\n");
-  await assert.rejects(validateReleaseDirectory({ directory, repository, tag }), /SHA-256 mismatch/);
-});
-
 test("rejects unexpected files before anything can be deployed", async (context) => {
   const root = await mkdtemp(join(tmpdir(), "midorie-release-feed-"));
   context.after(() => rm(root, { force: true, recursive: true }));
   const directory = await createReleaseFixture(root);
   await writeFile(join(directory, "private.txt"), "must not deploy\n");
-  await assert.rejects(validateReleaseDirectory({ directory, repository, tag }), /exactly the three expected assets/);
+  await assert.rejects(validateReleaseDirectory({ directory, repository, tag }), /exactly the two expected assets/);
 });
 
 test("requires one item, embedded bilingual Markdown, and no releaseNotesLink", () => {
@@ -76,14 +68,14 @@ test("rejects malformed XML, DOCTYPE, and a missing channel", () => {
 
 test("requires the selected tag to be the latest stable Release", () => {
   const release = releaseMetadata();
-  assert.equal(validateReleaseMetadata({ release, latestRelease: release, repository, tag }).length, 3);
+  assert.equal(validateReleaseMetadata({ release, latestRelease: release, repository, tag }).length, 2);
   assert.throws(
     () => validateReleaseMetadata({ release, latestRelease: { ...release, tag_name: "v1.2.4" }, repository, tag }),
     /latest stable GitHub Release/,
   );
   assert.throws(
     () => validateReleaseMetadata({ release: { ...release, assets: release.assets.slice(1) }, latestRelease: release, repository, tag }),
-    /exactly the three expected assets/,
+    /exactly the two expected assets/,
   );
 });
 

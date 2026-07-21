@@ -7,7 +7,6 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 import {
-  validateReleaseDirectory,
   validateReleaseMetadata,
   validateRepository,
   validateTag,
@@ -62,7 +61,6 @@ export async function fetchRelease({ repository, tag, outputDirectory, token, fe
       const stats = await lstat(destination);
       if (stats.size !== asset.size) fail(`downloaded size differs from GitHub metadata: ${asset.name}`);
     }
-    await validateReleaseDirectory({ directory: staging, repository, tag });
     await rename(staging, resolvedOutput);
   } catch (error) {
     await rm(staging, { force: true, recursive: true });

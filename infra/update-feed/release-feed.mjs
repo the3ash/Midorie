@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { SaxesParser } from "saxes";
@@ -201,8 +200,9 @@ async function requireRegularFile(path, label) {
   return stats;
 }
 
-function sha256(data) {
-  return createHash("sha256").update(data).digest("hex");
+function expectedReleaseAssetNames(tag) {
+  const version = tag.slice(1);
+  return [`Midorie-${version}.dmg`, "appcast.xml"];
 }
 
 export function validateReleaseMetadata({ release, latestRelease, repository, tag }) {
@@ -211,12 +211,7 @@ export function validateReleaseMetadata({ release, latestRelease, repository, ta
   if (latestRelease?.tag_name !== tag || latestRelease?.draft !== false || latestRelease?.prerelease !== false) {
     fail("requested tag is not the latest stable GitHub Release");
   }
-  const version = tag.slice(1);
-  const expectedNames = [
-    `Midorie-${version}.dmg`,
-    `Midorie-${version}.sha256`,
-    "appcast.xml",
-  ].sort();
+  const expectedNames = expectedReleaseAssetNames(tag).sort();
   const assets = Array.isArray(release?.assets) ? release.assets : [];
   const actualNames = assets.map((asset) => asset.name).sort();
   if (release?.tag_name !== tag || release?.draft !== false || release?.prerelease !== false ||
@@ -224,7 +219,7 @@ export function validateReleaseMetadata({ release, latestRelease, repository, ta
       actualNames.some((name, index) => name !== expectedNames[index]) ||
       new Set(actualNames).size !== expectedNames.length ||
       assets.some((asset) => asset.state !== "uploaded" || !Number.isSafeInteger(asset.size) || asset.size < 1)) {
-    fail("GitHub Release must be stable and contain exactly the three expected assets");
+    fail("GitHub Release must be stable and contain exactly the two expected assets");
   }
   for (const asset of assets) {
     const expectedURL = `https://github.com/${repository}/releases/download/${tag}/${asset.name}`;
@@ -240,39 +235,22 @@ export async function validateReleaseDirectory({ directory, repository, tag }) {
   validateRepository(repository);
   validateTag(tag);
   const version = tag.slice(1);
-  const names = [
-    `Midorie-${version}.dmg`,
-    `Midorie-${version}.sha256`,
-    "appcast.xml",
-  ];
+  const names = expectedReleaseAssetNames(tag);
   const actualNames = (await readdir(directory).catch(() => fail("release directory does not exist"))).sort();
   if (actualNames.length !== names.length ||
       actualNames.some((name, index) => name !== [...names].sort()[index])) {
-    fail("release directory must contain exactly the three expected assets");
+    fail("release directory must contain exactly the two expected assets");
   }
   const paths = Object.fromEntries(names.map((name) => [name, join(directory, name)]));
-  const stats = await Promise.all(names.map((name) => requireRegularFile(paths[name], name)));
-  const contents = await Promise.all(names.map((name) => readFile(paths[name])));
-  const files = Object.fromEntries(names.map((name, index) => [name, contents[index]]));
-  const checksumName = `Midorie-${version}.sha256`;
-  const checksumLines = files[checksumName].toString("utf8").trimEnd().split("\n");
-  const expectedChecksumNames = [`Midorie-${version}.dmg`];
-  if (checksumLines.length !== 1) fail("checksum asset must contain exactly one record");
-  const recorded = new Map();
-  for (const line of checksumLines) {
-    const match = line.match(/^([0-9a-f]{64})  (Midorie-[^/]+\.dmg)$/);
-    if (!match || recorded.has(match[2])) fail("checksum asset contains an invalid record");
-    recorded.set(match[2], match[1]);
-  }
-  for (const name of expectedChecksumNames) {
-    if (recorded.get(name) !== sha256(files[name])) fail(`SHA-256 mismatch for ${name}`);
-  }
   const dmgName = `Midorie-${version}.dmg`;
-  const appcast = files["appcast.xml"].toString("utf8");
+  const stats = Object.fromEntries(await Promise.all(
+    names.map(async (name) => [name, await requireRegularFile(paths[name], name)]),
+  ));
+  const appcast = await readFile(paths["appcast.xml"], "utf8");
   const appcastInfo = validateReleaseAppcast(appcast, {
     repository,
     tag,
-    dmgSize: stats[names.indexOf(dmgName)].size,
+    dmgSize: stats[dmgName].size,
   });
   return { appcast, appcastInfo };
 }
