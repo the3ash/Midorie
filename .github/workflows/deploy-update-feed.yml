@@ -32,8 +32,6 @@ jobs:
         working-directory: infra/update-feed
     env:
       SPARKLE_FEED_URL: https://updates.the3ash.com/midorie/appcast.xml
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
     steps:
       - name: Check out the deployment implementation
@@ -55,8 +53,6 @@ jobs:
             tag="$WORKFLOW_DISPATCH_TAG"
           fi
           [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
-          [[ -n "$CLOUDFLARE_API_TOKEN" ]]
           printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
 
       - name: Set up locked Node.js runtime
@@ -108,7 +104,14 @@ jobs:
             --feed-url "$SPARKLE_FEED_URL"
 
       - name: Deploy the verified feed atomically
-        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          [[ -n "$CLOUDFLARE_API_TOKEN" ]]
+          npm run deploy
 
       - name: Verify the production feed
         env:
