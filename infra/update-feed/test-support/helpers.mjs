@@ -1,7 +1,3 @@
-import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 export const repository = "the3ash/Midorie";
 export const tag = "v1.2.3";
 
@@ -32,26 +28,10 @@ export function appcast({
 `;
 }
 
-export async function createReleaseFixture(root, { version = "1.2.3", build = "123" } = {}) {
-  const directory = join(root, "release");
-  await mkdir(directory, { recursive: true });
-  const dmgName = `Midorie-${version}.dmg`;
-  const checksumName = `Midorie-${version}.sha256`;
-  const dmg = Buffer.from("fixture-dmg-content\n");
-  const digest = (data) => createHash("sha256").update(data).digest("hex");
-  await Promise.all([
-    writeFile(join(directory, dmgName), dmg),
-    writeFile(join(directory, checksumName), `${digest(dmg)}  ${dmgName}\n`),
-    writeFile(join(directory, "appcast.xml"), appcast({ version, build, dmgSize: dmg.length })),
-  ]);
-  return directory;
-}
-
 export function releaseMetadata({ version = "1.2.3", sizeByName = {} } = {}) {
   const currentTag = `v${version}`;
   const names = [
     `Midorie-${version}.dmg`,
-    `Midorie-${version}.sha256`,
     "appcast.xml",
   ];
   return {
@@ -66,4 +46,17 @@ export function releaseMetadata({ version = "1.2.3", sizeByName = {} } = {}) {
       browser_download_url: `https://github.com/${repository}/releases/download/${currentTag}/${name}`,
     })),
   };
+}
+
+export function releaseFixture({ version = "1.2.3", build = "123" } = {}) {
+  const dmgName = `Midorie-${version}.dmg`;
+  const dmg = Buffer.from("fixture-dmg-content\n");
+  const contents = new Map([
+    [dmgName, dmg],
+    ["appcast.xml", Buffer.from(appcast({ version, build, dmgSize: dmg.length }))],
+  ]);
+  const sizeByName = Object.fromEntries(
+    [...contents].map(([name, content]) => [name, content.length]),
+  );
+  return { contents, release: releaseMetadata({ version, sizeByName }) };
 }

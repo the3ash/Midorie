@@ -68,28 +68,19 @@ jobs:
       - name: Run deployment regression tests
         run: npm test
 
-      - name: Download and validate the latest stable Release
+      - name: Build the feed from the latest stable Release
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ steps.release.outputs.tag }}
-          RELEASE_DIRECTORY: ${{ runner.temp }}/midorie-release-assets
-        run: |
-          set -euo pipefail
-          node fetch-release.mjs \
-            --repository "$GITHUB_REPOSITORY" \
-            --tag "$TAG_NAME" \
-            --output-dir "$RELEASE_DIRECTORY"
-
-      - name: Build and dry-run the exact feed deployment
-        env:
-          TAG_NAME: ${{ steps.release.outputs.tag }}
-          RELEASE_DIRECTORY: ${{ runner.temp }}/midorie-release-assets
         run: |
           set -euo pipefail
           npm run build -- \
-            --release-dir "$RELEASE_DIRECTORY" \
             --repository "$GITHUB_REPOSITORY" \
             --tag "$TAG_NAME"
+
+      - name: Dry-run the exact feed deployment
+        run: |
+          set -euo pipefail
           npm run check
 
       - name: Guard monotonic production state

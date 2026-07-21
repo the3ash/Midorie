@@ -25,7 +25,7 @@ test("uses pinned actions, read-only GitHub access, and the production Environme
 test("validates the immutable Release and production state around deployment", () => {
   const orderedMarkers = [
     "npm test",
-    "node fetch-release.mjs",
+    "npm run build",
     "npm run check",
     "--mode guard",
     "npm run deploy",
@@ -41,6 +41,7 @@ test("validates the immutable Release and production state around deployment", (
   assert.match(workflow, /CLOUDFLARE_ACCOUNT_ID: \$\{\{ vars\.CLOUDFLARE_ACCOUNT_ID \}\}/);
   assert.match(workflow, /group: midorie-production-update-feed/);
   assert.match(workflow, /cancel-in-progress: false/);
+  assert.doesNotMatch(workflow, /RELEASE_DIRECTORY|fetch-release\.mjs|validate-deployment\.mjs/);
 });
 
 test("exposes Cloudflare credentials only to the deployment step", () => {
@@ -56,4 +57,14 @@ test("exposes Cloudflare credentials only to the deployment step", () => {
   assert.match(deployStep, /CLOUDFLARE_ACCOUNT_ID: \$\{\{ vars\.CLOUDFLARE_ACCOUNT_ID \}\}/);
   assert.equal(workflow.match(/secrets\.CLOUDFLARE_API_TOKEN/g)?.length, 1);
   assert.equal(workflow.match(/vars\.CLOUDFLARE_ACCOUNT_ID/g)?.length, 1);
+});
+
+test("exposes the short-lived GitHub token only while building verified assets", () => {
+  const buildStart = workflow.indexOf("      - name: Build the feed from the latest stable Release");
+  const dryRunStart = workflow.indexOf("      - name: Dry-run the exact feed deployment");
+  assert.ok(buildStart > 0 && dryRunStart > buildStart);
+
+  const buildStep = workflow.slice(buildStart, dryRunStart);
+  assert.match(buildStep, /GITHUB_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.equal(workflow.match(/GITHUB_TOKEN: \$\{\{ github\.token \}\}/g)?.length, 1);
 });

@@ -31,7 +31,7 @@ macOS 15 or later
 - **Continue Generation:** Build on an existing clip to create related musical ideas.
 - **Flexible AI Providers:** Connect your preferred AI provider and model.
 - **MIDI Export:** Export clips as standard MIDI files for use in other music software.
-- **Native macOS App:** Built with AppKit and SwiftUI for a smooth Mac experience.
+- **Native macOS App:** Built with AppKit and SwiftUI for a native Mac experience.
 
 ## Privacy
 
