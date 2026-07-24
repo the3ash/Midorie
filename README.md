@@ -33,6 +33,13 @@ macOS 15 or later
 - **MIDI Export:** Export clips as standard MIDI files for use in other music software.
 - **Native macOS App:** Built with AppKit and SwiftUI for a native Mac experience.
 
+## Demos
+
+https://github.com/user-attachments/assets/27f0eaf8-04ac-4357-a57c-451f8214ac33
+
+https://github.com/user-attachments/assets/fc1d9e3e-b622-42d6-ba1d-865b6c4503b4
+
+
 ## Privacy
 
 AI requests are sent directly to your chosen provider, and API keys are stored locally in macOS Keychain. Midorie contains no analytics or tracking. We do not collect your prompts or generated MIDI.
