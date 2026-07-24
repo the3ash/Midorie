@@ -35,9 +35,9 @@ macOS 15 or later
 
 ## Demos
 
-https://github.com/user-attachments/assets/27f0eaf8-04ac-4357-a57c-451f8214ac33
+https://github.com/user-attachments/assets/8da8788b-649a-4e04-b84e-7df5929f32d6
 
-https://github.com/user-attachments/assets/fc1d9e3e-b622-42d6-ba1d-865b6c4503b4
+https://github.com/user-attachments/assets/9092a6fb-5191-4d63-8444-f789f0324aec
 
 
 ## Privacy
