@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="128" height="128" src="assets/app-icon.png" />
+  <img width="128" height="128" src="assets/app-icon.webp" />
 </p>
 
 <h1 align="center">Midorie</h1>
@@ -9,7 +9,7 @@
 </p>
 <br>
 <p align="center">
-  <img src="assets/screenshot.png" />
+  <img src="assets/screenshot.webp" />
 </p>
 
 ## Download
